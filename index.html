@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>VOLT-8: Missão Energia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#060a1c;--panel:#141d42;--line:#2c3a73;--ink:#eaf2ff;--soft:#a9b9dc;--cyan:#3ff0ff;--copper:#ff8a3d;--ok:#9dff5c;--bad:#ff5a6e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+#world{position:fixed;inset:0}#world canvas{display:block;touch-action:none}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.h{font-family:'Russo One',sans-serif}
+.btn{min-height:46px;padding:10px 20px;border-radius:14px;background:#2fd8f0;color:#04202b;font-weight:800;box-shadow:0 4px 0 #0b6f86;transition:transform .1s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0b6f86}
+.btn.alt{background:#2a3a6c;color:var(--ink);box-shadow:0 4px 0 #0d1530}
+.btn.orange{background:#ff8a3d;color:#2b1200;box-shadow:0 4px 0 #a2470f}
+.hidden{display:none!important}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+#mission{position:absolute;left:12px;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 14px;max-width:min(330px,60vw)}
+#mission .t{font-size:13px;color:var(--soft)}
+#mission .n{font-family:'Russo One';font-size:15px}
+#cells{display:flex;gap:6px;margin:8px 0 4px;flex-wrap:wrap}
+.cell{width:22px;height:25px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#26304f;position:relative}
+.cell.on{background:var(--c)}
+#xp{font-weight:800;color:#ffe14d;font-size:14px}
+#tools{position:absolute;right:12px;top:12px;display:flex;gap:8px}
+#tools button{min-width:46px;min-height:46px;border-radius:14px;background:var(--panel);border:1px solid var(--line);padding:0 12px;font-weight:800;font-size:14px}
+#compass{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:30px;padding:6px 16px 6px 8px;display:flex;align-items:center;gap:10px;pointer-events:none;max-width:52vw}
+#arrow{width:34px;height:34px;flex:none;transition:transform .08s linear}
+#ctext{font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctext b{display:block;font-family:'Russo One';font-size:12px;color:var(--cyan)}
+#prompt{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:var(--panel);border:2px solid var(--cyan);border-radius:16px;padding:10px 18px;font-weight:800;box-shadow:0 4px 0 #0b6f86;animation:pulse 1.4s infinite;text-align:center}
+#prompt kbd{display:inline-block;background:var(--cyan);color:#04202b;border-radius:8px;padding:1px 9px;margin-right:6px;font-family:'Russo One'}
+@keyframes pulse{50%{transform:translateX(-50%) translateY(-3px)}}
+#toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);font-family:'Russo One';font-weight:800;color:#ffe14d;text-shadow:0 3px 0 #6b5200;font-size:20px;pointer-events:none;opacity:0;transition:opacity .25s,top .6s}
+#toast.show{opacity:1;top:60px}
+/* dialog */
+#dialog{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(680px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start;cursor:pointer}
+.aria{width:58px;height:58px;flex:none;border-radius:18px;background:#22336b;border:3px solid var(--cyan);position:relative}
+.aria::before,.aria::after{content:"";position:absolute;top:22px;width:12px;height:8px;border-radius:6px;background:var(--cyan);animation:blink 4s infinite}
+.aria::before{left:13px}.aria::after{right:13px}
+@keyframes blink{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.1)}}
+#dialog .who{font-family:'Russo One';font-size:13px;color:var(--cyan)}
+#dtext{font-size:17px;min-height:52px}
+#dialog .next{font-size:13px;color:var(--soft);text-align:right;margin-top:4px}
+/* touch */
+#touch{position:absolute;inset:auto 0 0 0;height:0}
+#joy{position:absolute;left:24px;bottom:28px;width:130px;height:130px;border-radius:50%;background:rgba(20,30,70,.55);border:2px solid var(--line);touch-action:none}
+#knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#2fd8f0;border:3px solid #0b6f86}
+.tbtn{position:absolute;width:74px;height:74px;border-radius:50%;background:rgba(20,30,70,.7);border:2px solid var(--line);font-family:'Russo One';font-size:13px;touch-action:none}
+#bJump{right:24px;bottom:30px}#bAct{right:110px;bottom:70px;border-color:var(--cyan);color:var(--cyan)}
+/* overlays */
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:5}
+.ov.dim{background:rgba(4,7,20,.7)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:clamp(18px,3vw,30px);width:min(780px,100%);max-height:calc(100vh - 32px);overflow-y:auto;box-shadow:0 8px 0 rgba(0,0,0,.35)}
+#start{place-items:center start;padding-left:max(16px,5vw)}
+#start .card{width:min(520px,100%);background:var(--panel)}
+.logo{font-family:'Russo One';font-size:clamp(38px,7vw,58px);line-height:1;margin:0;color:#fff;text-shadow:0 5px 0 #18b4d6}
+.sub{font-family:'Russo One';font-size:15px;color:var(--copper);margin:6px 0 14px}
+label.f{display:block;font-weight:800;font-size:14px;margin:14px 0 6px;color:var(--soft)}
+input.in{width:100%;min-height:48px;border-radius:12px;border:2px solid var(--line);background:#0a1330;color:var(--ink);font:700 17px Nunito,sans-serif;padding:8px 14px}
+input.in:focus{border-color:var(--cyan);outline:none}
+#swatches{display:flex;gap:10px;flex-wrap:wrap}
+#swatches button{width:44px;height:44px;border-radius:12px;border:3px solid transparent;background:var(--s)}
+#swatches button[aria-pressed=true]{border-color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px;margin-top:10px}
+.keys kbd{font-family:'Russo One';font-size:12px;background:#1d2a55;border:1px solid var(--line);border-radius:8px;padding:3px 8px;text-align:center;white-space:nowrap}
+/* terminal modal */
+.mhead{display:flex;align-items:center;gap:14px;margin:-4px 0 12px}
+.badge{flex:none;width:58px;height:66px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--c);display:grid;place-items:center;color:#0a0f22;font-family:'Russo One';font-weight:800;font-size:22px}
+.mhead h2{margin:0;font-size:clamp(20px,3.4vw,28px);line-height:1.1}
+.mhead small{color:var(--soft);font-size:13px}
+.story{display:flex;gap:12px;align-items:flex-start;background:rgba(63,240,255,.07);border:1px solid rgba(63,240,255,.25);border-radius:16px;padding:12px;margin-bottom:14px}
+.story .aria{width:44px;height:44px;border-radius:14px}.story .aria::before,.story .aria::after{top:16px;width:9px;height:6px}.story .aria::before{left:9px}.story .aria::after{right:9px}
+.lesson h3{font-family:'Russo One';font-size:16px;color:var(--c);margin:16px 0 6px}
+.lesson p{margin:6px 0}
+.formula{font-family:'Russo One';font-weight:800;font-size:clamp(20px,4vw,28px);text-align:center;padding:14px;border-radius:16px;background:#0a1330;border:2px dashed var(--c);color:#fff;margin:10px 0}
+.formula small{display:block;font-family:Nunito;font-weight:700;font-size:14px;color:var(--soft);margin-top:4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.chip{background:#0f1a40;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px}
+.chip b{color:var(--c)}
+.diag{background:#0a1330;border-radius:16px;padding:8px;margin:10px 0}
+.diag svg{width:100%;height:auto;display:block;max-height:190px}
+.ex{border-left:4px solid var(--c);background:rgba(255,255,255,.04);padding:10px 14px;border-radius:0 12px 12px 0;margin:10px 0}
+.qtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.dots{display:flex;gap:6px}.dots i{width:12px;height:12px;border-radius:50%;background:#26304f}
+.dots i.d{background:var(--c)}.dots i.c{background:#fff}
+.qtext{font-size:clamp(18px,2.6vw,21px);font-weight:800;margin:6px 0 14px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.opt{min-height:56px;text-align:left;padding:12px 14px;border-radius:14px;background:#13204a;border:2px solid var(--line);font-weight:700;font-size:16px;display:flex;gap:10px;align-items:center}
+.opt:hover:not(:disabled){border-color:var(--c)}
+.opt span{flex:none;width:30px;height:30px;border-radius:9px;background:#26346a;display:grid;place-items:center;font-family:'Russo One';font-size:13px}
+.opt.right{border-color:var(--ok);background:rgba(157,255,92,.14)}.opt.wrong{border-color:var(--bad);background:rgba(255,90,110,.14)}
+.numrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.numrow input{flex:1 1 160px;font-size:22px;font-family:'Russo One';text-align:right}
+.unit{font-family:'Russo One';font-size:22px;color:var(--c);min-width:48px}
+.fb{margin-top:14px;border-radius:16px;padding:14px 16px;font-size:16px}
+.fb.ok{background:rgba(157,255,92,.12);border:2px solid var(--ok)}
+.fb.no{background:rgba(255,90,110,.1);border:2px solid var(--bad)}
+.fb.sol{background:rgba(255,225,77,.08);border:2px solid #ffe14d}
+.fb .tt{font-family:'Russo One';font-weight:800;font-size:16px;margin-bottom:4px}
+.fb.ok .tt{color:var(--ok)}.fb.no .tt{color:var(--bad)}.fb.sol .tt{color:#ffe14d}
+.fb.tip{background:rgba(63,240,255,.08);border:2px solid var(--cyan)}.fb.tip .tt{color:var(--cyan)}
+.calc{font-family:'Russo One';font-size:15px;line-height:1.9;background:#0a1330;border-radius:12px;padding:8px 12px;margin-top:8px}
+.shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.hint{background:none;color:var(--cyan);font-weight:800;text-decoration:underline;min-height:44px;padding:0 4px}
+.stars{font-size:46px;letter-spacing:6px;text-align:center;color:#ffe14d;text-shadow:0 4px 0 #6b5200}
+.stars .off{color:#2b3561;text-shadow:none}
+.big{font-family:'Russo One';font-size:clamp(22px,4vw,32px);text-align:center;margin:6px 0}
+.center{text-align:center}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.r,th.r{text-align:right;white-space:nowrap}
+ul.check{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+ul.check li{padding-left:28px;position:relative}
+ul.check li::before{content:"";position:absolute;left:4px;top:5px;width:12px;height:7px;border-left:3px solid var(--ok);border-bottom:3px solid var(--ok);transform:rotate(-45deg)}
+.remind{background:rgba(255,138,61,.1);border:2px solid var(--copper);border-radius:16px;padding:12px 16px;margin-top:14px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-family:'Russo One';color:var(--cyan);z-index:9;background:var(--bg)}
+@media(max-width:600px){#start{place-items:end center;padding-left:16px}#mission{max-width:46vw;padding:8px 10px}#mission .n{font-size:12px}.cell{width:16px;height:18px}#compass{top:auto;bottom:178px;max-width:80vw}#prompt{bottom:190px}#dialog{bottom:180px}#dtext{font-size:15px}}
+@media(prefers-reduced-motion:reduce){#prompt{animation:none}.shake{animation:none}}
+</style>
+</head>
+<body>
+<div id="world"></div>
+<div id="loading">Carregando a Estação Órion-8…</div>
+
+<div id="hud" class="hidden">
+  <div id="mission">
+    <div class="t">Missão: reativar a Estação Órion-8</div>
+    <div class="n" id="mname">VOLT-8</div>
+    <div id="cells"></div>
+    <div id="xp">0 XP · 0/7 células</div>
+  </div>
+  <div id="compass"><svg id="arrow" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#0a1330" stroke="#3ff0ff" stroke-width="2"/><path d="M20 6 L29 26 L20 21 L11 26 Z" fill="#3ff0ff"/></svg><div id="ctext"><b>Próximo destino</b><span id="cname">—</span></div></div>
+  <div id="tools"><button id="bManual" title="Manual de fórmulas">Fórmulas</button><button id="bSound" title="Som">Som: on</button><button id="bHelp" title="Controles">?</button></div>
+  <div id="toast"></div>
+  <button id="prompt" class="hidden"></button>
+  <div id="dialog" class="hidden"><div class="aria"></div><div style="flex:1"><div class="who">FAÍSCA · drone ajudante</div><div id="dtext"></div><div class="next">Clique para continuar ▸</div></div></div>
+  <div id="touch" class="hidden"><div id="joy"><div id="knob"></div></div><button class="tbtn" id="bJump">PULAR</button><button class="tbtn" id="bAct">USAR</button></div>
+</div>
+
+<div id="start" class="ov hidden">
+  <div class="card">
+    <p class="logo">VOLT-8</p>
+    <p class="sub">Missão Energia · Estação Órion-8</p>
+    <p>Uma tempestade solar apagou a estação espacial Órion-8. Você controla o <b>VOLT-8</b>, o robô técnico, e precisa religar os <b>7 setores</b> usando o que aprendeu sobre <b>eletricidade</b>.</p>
+    <label class="f" for="pname">Seu nome de piloto</label>
+    <input id="pname" class="in" maxlength="18" placeholder="Digite seu nome" autocomplete="off">
+    <label class="f">Cor do seu robô</label>
+    <div id="swatches"></div>
+    <div class="row"><button class="btn orange" id="bStart">Iniciar missão</button><button class="btn alt" id="bHow">Como jogar</button></div>
+  </div>
+</div>
+
+<div id="help" class="ov dim hidden"><div class="card" style="width:min(520px,100%)">
+  <h2 class="h" style="margin-top:0">Como jogar</h2>
+  <div class="keys">
+    <kbd>W A S D</kbd><span>andar (ou setas do teclado)</span>
+    <kbd>Shift</kbd><span>correr</span>
+    <kbd>Espaço</kbd><span>pular com o jato</span>
+    <kbd>E</kbd><span>usar o terminal quando estiver perto</span>
+    <kbd>Arrastar</kbd><span>girar a câmera (mouse ou dedo)</span>
+    <kbd>Rolar</kbd><span>aproximar ou afastar a câmera</span>
+  </div>
+  <p>Siga a <b>seta no topo</b> até o próximo setor. Em cada terminal, leia o <b>Banco de Dados</b> com a explicação e resolva os desafios. Errou? O Faísca dá uma dica e você tenta de novo. Colete os <b style="color:#ffe14d">bits dourados</b> para ganhar XP.</p>
+  <p>Use papel e lápis para fazer as contas, como na prova!</p>
+  <div class="row"><button class="btn" data-close>Entendi</button></div>
+</div></div>
+
+<div id="manual" class="ov dim hidden"><div class="card">
+  <h2 class="h" style="margin-top:0">Manual de fórmulas do VOLT-8</h2>
+  <div class="grid2" id="mgrid"></div>
+  <div class="row"><button class="btn" data-close>Fechar</button></div>
+</div></div>
+
+<div id="term" class="ov dim hidden"><div class="card" id="tcard"></div></div>
+<div id="final" class="ov dim hidden"><div class="card" id="fcard"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- diagramas ---------- */
+function zz(x0,x1,y){let d=`M${x0} ${y}`,n=8,w=(x1-x0)/n;for(let i=1;i<=n;i++){const yy=i===n?y:y+(i%2?-9:9);d+=` L${x0+w*i-(i===n?0:w/2)} ${yy}`}return d+` L${x1} ${y}`}
+function zzv(x,y0,y1){let d=`M${x} ${y0}`,n=8,h=(y1-y0)/n;for(let i=1;i<n;i++)d+=` L${x+(i%2?-9:9)} ${y0+h*i}`;return d+` L${x} ${y1}`}
+const bat=(x,y)=>`<line x1="${x-12}" y1="${y-6}" x2="${x+12}" y2="${y-6}" stroke="#fff" stroke-width="3"/><line x1="${x-6}" y1="${y+4}" x2="${x+6}" y2="${y+4}" stroke="#fff" stroke-width="5"/><text x="${x+18}" y="${y+2}" fill="#a9b9dc" font-size="12">bateria</text>`;
+const SV_SERIE=`<svg viewBox="0 0 330 130"><g fill="none" stroke="#ff8a3d" stroke-width="3"><path d="M30 25 H60"/><path d="M110 25 H140"/><path d="M190 25 H220"/><path d="M270 25 H300 V105 H30 V70"/><path d="M30 50 V25"/></g><g fill="none" stroke="#ff6b5a" stroke-width="3">${[[60,110],[140,190],[220,270]].map(a=>`<path d="${zz(a[0],a[1],25)}"/>`).join('')}</g>${bat(30,60)}<g fill="#fff" font-size="14" font-family="Russo One">${['R1','R2','R3'].map((t,i)=>`<text x="${75+i*80}" y="55">${t}</text>`).join('')}</g><text x="120" y="98" fill="#a9b9dc" font-size="12">um único caminho para a corrente</text></svg>`;
+const SV_PAR=`<svg viewBox="0 0 330 140"><g fill="none" stroke="#ff8a3d" stroke-width="3"><path d="M30 55 V20 H290"/><path d="M30 85 V120 H290"/>${[130,210,290].map(x=>`<path d="M${x} 20 V45"/><path d="M${x} 95 V120"/>`).join('')}</g><g fill="none" stroke="#ff5ca8" stroke-width="3">${[130,210,290].map(x=>`<path d="${zzv(x,45,95)}"/>`).join('')}</g>${bat(30,70)}<g fill="#fff" font-size="14" font-family="Russo One">${['R1','R2','R3'].map((t,i)=>`<text x="${142+i*80-(i==2?44:0)}" y="75">${t}</text>`).join('')}</g></svg>`;
+const SV_OHM=`<svg viewBox="0 0 300 170"><path d="M150 12 L282 158 H18 Z" fill="#13204a" stroke="#3ff0ff" stroke-width="3"/><line x1="78" y1="92" x2="222" y2="92" stroke="#3ff0ff" stroke-width="3"/><line x1="150" y1="92" x2="150" y2="158" stroke="#3ff0ff" stroke-width="3"/><g font-family="Russo One" font-weight="800" fill="#fff" text-anchor="middle"><text x="150" y="76" font-size="34">U</text><text x="106" y="138" font-size="30">R</text><text x="194" y="138" font-size="30">i</text></g><text x="150" y="128" fill="#a9b9dc" font-size="18" text-anchor="middle">×</text></svg>`;
+
+/* ---------- conteúdo ---------- */
+const S=[
+{nome:'Hangar dos Aparelhos',tag:'E→',css:'#ffb03a',formula:'Elétrica → ?',
+story:'Os aparelhos do hangar esqueceram o que fazer com a energia! Mostre em que tipo de energia cada um transforma a energia elétrica.',
+fim:'Hangar ligado! Viu? A energia elétrica virou calor, luz, som e movimento.',
+lesson:`<h3>A energia se transforma</h3><p>A energia não some e não aparece do nada: ela <b>muda de forma</b>. Quando você liga um aparelho na tomada, a energia elétrica vira outro tipo de energia.</p>
+<div class="grid2"><div class="chip"><b>Térmica (calor)</b><br>chuveiro, ferro de passar</div><div class="chip"><b>Luminosa (luz)</b><br>lâmpada, tela da TV</div><div class="chip"><b>Sonora (som)</b><br>alto-falante da TV, barulho do liquidificador</div><div class="chip"><b>Cinética / mecânica (movimento)</b><br>ventilador, liquidificador</div></div>
+<div class="ex"><b>Truque do VOLT-8:</b> pergunte "para que serve este aparelho?". O chuveiro serve para esquentar a água → energia <b>térmica</b>.</div>
+<p>Em quase todo aparelho, uma parte da energia também vira calor. Por isso a TV e a lâmpada ficam mornas.</p>`,
+q:[
+{t:'mc',q:'O chuveiro elétrico transforma a energia elétrica principalmente em energia…',o:['Térmica (calor)','Luminosa (luz)','Sonora (som)','Química'],a:0,dica:'Para que serve o chuveiro? Para esquentar a água!',exp:'No chuveiro, a corrente passa por uma resistência que esquenta (efeito Joule): elétrica → térmica.'},
+{t:'mc',q:'E o ventilador? Ele transforma energia elétrica principalmente em…',o:['Cinética (movimento das hélices)','Térmica','Luminosa','Química'],a:0,dica:'O que as hélices do ventilador fazem?',exp:'O motor do ventilador transforma energia elétrica em energia cinética, o movimento das hélices. Sai também um pouco de som.'},
+{t:'mc',q:'O liquidificador transforma energia elétrica principalmente em…',o:['Mecânica / cinética (lâminas girando)','Luminosa','Química','Apenas térmica'],a:0,dica:'As lâminas giram para triturar os alimentos.',exp:'O motor faz as lâminas girarem: energia mecânica (cinética). O barulho é energia sonora.'},
+{t:'mc',q:'A lâmpada transforma energia elétrica principalmente em…',o:['Luminosa (e um pouco de térmica)','Sonora','Cinética','Química'],a:0,dica:'Para que serve uma lâmpada?',exp:'A lâmpada produz luz (energia luminosa). Uma parte vira calor, por isso ela esquenta.'},
+{t:'mc',q:'O ferro elétrico de passar roupa transforma energia elétrica em…',o:['Térmica (calor)','Sonora','Luminosa','Cinética'],a:0,dica:'O ferro precisa ficar quente para alisar a roupa.',exp:'Como o chuveiro, o ferro tem uma resistência que esquenta: elétrica → térmica.'},
+{t:'mc',q:'A televisão transforma energia elétrica principalmente em…',o:['Luminosa e sonora','Apenas térmica','Apenas cinética','Química'],a:0,dica:'Na TV você vê e ouve…',exp:'A tela produz luz (a imagem) e os alto-falantes produzem som: luminosa + sonora.'}]},
+{nome:'Ponte em Série',tag:'+',css:'#ff6b5a',formula:'Req = R1 + R2 + R3',
+story:'A Ponte em Série perdeu a calibragem. Calcule as resistências equivalentes para ela voltar a conduzir energia.',
+fim:'Ponte em Série estável! Em série é só somar.',
+lesson:`<h3>Resistores em série</h3><p>Os resistores ficam <b>um depois do outro</b>, em um <b>único caminho</b>, como vagões de um trem. A corrente que passa por um passa por todos.</p>
+<div class="diag">${SV_SERIE}</div>
+<div class="formula">Req = R1 + R2 + R3 + …<small>Resistência equivalente: some todas as resistências</small></div>
+<div class="ex"><b>Exemplo:</b> 2 Ω, 3 Ω e 5 Ω em série → Req = 2 + 3 + 5 = <b>10 Ω</b>.</div>
+<p>Em série, a Req é sempre <b>maior</b> que cada resistor sozinho: mais obstáculos no mesmo caminho.</p>`,
+q:[
+{t:'num',q:'Três resistores de 5 Ω, 10 Ω e 15 Ω estão associados em série. Qual é a resistência equivalente?',a:30,u:'Ω',dica:'Em série é só somar todas as resistências.',sol:'Req = R1 + R2 + R3<br>Req = 5 + 10 + 15 = <b>30 Ω</b>'},
+{t:'num',q:'Quatro resistores iguais, de 25 Ω cada, são ligados em série. Qual é a Req?',a:100,u:'Ω',dica:'Some 25 quatro vezes (ou faça 4 × 25).',sol:'Req = 25 + 25 + 25 + 25<br>Req = 4 × 25 = <b>100 Ω</b>'},
+{t:'num',q:'Dois resistores em série têm Req = 50 Ω. Um deles vale 20 Ω. Quanto vale o outro?',a:30,u:'Ω',dica:'20 + R2 = 50. Que número somado a 20 dá 50?',sol:'Req = R1 + R2 → 50 = 20 + R2<br>R2 = 50 − 20 = <b>30 Ω</b>'},
+{t:'mc',q:'Em uma associação em série, a corrente elétrica…',o:['É a mesma em todos os resistores','É maior no primeiro resistor','Se divide entre os resistores','É zero no último resistor'],a:0,dica:'Em série existe só um caminho para a corrente.',exp:'Como há um único caminho, toda a corrente passa por todos os resistores: ela é a mesma em todos.'}]},
+{nome:'Ponte Paralela',tag:'//',css:'#ff5ca8',formula:'1/Req = 1/R1 + 1/R2',
+story:'Na Ponte Paralela, a corrente se divide em vários caminhos. Calcule a resistência equivalente para equilibrar o fluxo.',
+fim:'Ponte Paralela online! Mais caminhos, menos resistência.',
+lesson:`<h3>Resistores em paralelo</h3><p>Os resistores ficam <b>lado a lado</b>, ligados aos <b>mesmos dois pontos</b>. A corrente tem <b>vários caminhos</b>, como as pistas de uma estrada.</p>
+<div class="diag">${SV_PAR}</div>
+<h3>Três jeitos de calcular</h3>
+<div class="grid2"><div class="chip"><b>Todos iguais</b><br>Req = valor de um resistor ÷ número de resistores<br><small>3 de 30 Ω → 30 ÷ 3 = 10 Ω</small></div>
+<div class="chip"><b>Dois diferentes</b><br>Req = (R1 × R2) ÷ (R1 + R2)<br><small>"produto pela soma"</small></div>
+<div class="chip"><b>Dois ou mais diferentes</b><br>1/Req = 1/R1 + 1/R2 + 1/R3 + …<br><small>no fim, inverta a fração!</small></div></div>
+<div class="ex"><b>Exemplo:</b> 4 Ω e 4 Ω em paralelo → (4 × 4) ÷ (4 + 4) = 16 ÷ 8 = <b>2 Ω</b>.</div>
+<p>Em paralelo, a Req é sempre <b>menor</b> que o menor resistor: mais caminhos, mais fácil para a corrente passar.</p>`,
+q:[
+{t:'num',q:'Dois resistores de 6 Ω e 3 Ω estão associados em paralelo. Qual é a resistência equivalente?',a:2,u:'Ω',dica:'Dois resistores diferentes: produto dividido pela soma.',sol:'Req = (R1 × R2) ÷ (R1 + R2)<br>Req = (6 × 3) ÷ (6 + 3) = 18 ÷ 9 = <b>2 Ω</b>'},
+{t:'num',q:'Quatro resistores iguais de 20 Ω estão em paralelo. Qual é a Req?',a:5,u:'Ω',dica:'Resistores iguais: divida o valor de um pelo número de resistores.',sol:'Req = valor de um ÷ número de resistores<br>Req = 20 ÷ 4 = <b>5 Ω</b>'},
+{t:'num',q:'Três resistores de 12 Ω, 12 Ω e 6 Ω estão em paralelo. Qual é a Req?',a:3,inv:1,u:'Ω',dica:'Use 1/Req = 1/R1 + 1/R2 + 1/R3 (1/6 é o mesmo que 2/12). No final, inverta a fração para achar a Req!',sol:'1/Req = 1/12 + 1/12 + 1/6<br>1/Req = 1/12 + 1/12 + 2/12 = 4/12<br>Invertendo: Req = 12 ÷ 4 = <b>3 Ω</b>'},
+{t:'mc',q:'Em paralelo, a resistência equivalente é sempre…',o:['Menor que o menor resistor','Maior que o maior resistor','Igual à soma dos resistores','Igual ao maior resistor'],a:0,dica:'Lembre do exemplo: 6 Ω e 3 Ω deram quanto?',exp:'Com mais caminhos, a corrente passa com mais facilidade. Por isso a Req em paralelo é menor que qualquer resistor: 6 Ω e 3 Ω deram 2 Ω!'}]},
+{nome:'Laboratório Ohm',tag:'Ω',css:'#3fd0ff',formula:'U = R · i',
+story:'A bateria gigante do Laboratório Ohm só religa com os valores certos de tensão, corrente e resistência.',
+fim:'Laboratório Ohm ligado! Guarde o triângulo do U = R · i.',
+lesson:`<h3>Três grandezas, uma fórmula</h3>
+<div class="grid2"><div class="chip"><b>Tensão (U)</b>: o "empurrão" que faz as cargas andarem. Unidade: <b>volt (V)</b></div><div class="chip"><b>Corrente (i)</b>: a quantidade de cargas passando pelo fio. Unidade: <b>ampère (A)</b></div><div class="chip"><b>Resistência (R)</b>: a dificuldade que o material oferece. Unidade: <b>ohm (Ω)</b></div></div>
+<div class="formula">U = R · i<small>tensão = resistência × corrente</small></div>
+<h3>Triângulo mágico</h3><p>Tape com o dedo o que você quer descobrir: o que sobra mostra a conta.</p>
+<div class="diag" style="max-width:300px;margin-inline:auto">${SV_OHM}</div>
+<div class="grid2"><div class="chip"><b>Achar U:</b> U = R × i</div><div class="chip"><b>Achar i:</b> i = U ÷ R</div><div class="chip"><b>Achar R:</b> R = U ÷ i</div></div>`,
+q:[
+{t:'num',q:'Um resistor de 10 Ω está ligado a uma tensão de 20 V. Qual é a corrente elétrica?',a:2,u:'A',dica:'Quer a corrente? Tape o i no triângulo: i = U ÷ R.',sol:'i = U ÷ R<br>i = 20 ÷ 10 = <b>2 A</b>'},
+{t:'num',q:'Por um resistor de 50 Ω passa uma corrente de 3 A. Qual é a tensão?',a:150,u:'V',dica:'U = R × i',sol:'U = R × i<br>U = 50 × 3 = <b>150 V</b>'},
+{t:'num',q:'Um aparelho ligado em 220 V é percorrido por uma corrente de 11 A. Qual é sua resistência?',a:20,u:'Ω',dica:'R = U ÷ i',sol:'R = U ÷ i<br>R = 220 ÷ 11 = <b>20 Ω</b>'},
+{t:'mc',q:'Qual é a unidade de medida da corrente elétrica?',o:['Ampère (A)','Volt (V)','Ohm (Ω)','Watt (W)'],a:0,dica:'A corrente é a letra i…',exp:'Corrente → ampère (A). Tensão → volt (V). Resistência → ohm (Ω). Potência → watt (W).'}]},
+{nome:'Reator de Potência',tag:'W',css:'#a58bff',formula:'P = U · i',
+story:'Os anéis do Reator pararam de girar. Descubra a potência de cada máquina para religá-lo.',
+fim:'Reator de Potência girando! P = U · i.',
+lesson:`<h3>O que é potência?</h3><p>Potência elétrica mostra <b>quanta energia um aparelho usa a cada segundo</b>. Quanto maior a potência, mais "forte" e mais gastão é o aparelho. Unidade: <b>watt (W)</b>.</p>
+<div class="formula">P = U · i<small>potência = tensão × corrente</small></div>
+<div class="grid2"><div class="chip"><b>Achar P:</b> P = U × i</div><div class="chip"><b>Achar i:</b> i = P ÷ U</div><div class="chip"><b>Achar U:</b> U = P ÷ i</div></div>
+<div class="ex"><b>Exemplo:</b> um carregador de 5 V com corrente de 2 A → P = 5 × 2 = <b>10 W</b>.</div>
+<p>Um chuveiro tem potência de milhares de watts; uma lâmpada de LED, só alguns watts. Por isso o chuveiro pesa tanto na conta de luz!</p>`,
+q:[
+{t:'num',q:'Um aparelho funciona com tensão de 120 V e corrente de 2 A. Qual é sua potência?',a:240,u:'W',dica:'P = U × i',sol:'P = U × i<br>P = 120 × 2 = <b>240 W</b>'},
+{t:'num',q:'Um chuveiro ligado em 220 V recebe uma corrente de 20 A. Qual é a potência?',a:4400,u:'W',dica:'Multiplique a tensão pela corrente.',sol:'P = U × i<br>P = 220 × 20 = <b>4400 W</b>'},
+{t:'num',q:'Um micro-ondas de 1100 W está ligado em 220 V. Qual é a corrente?',a:5,u:'A',dica:'Se P = U × i, então i = P ÷ U.',sol:'i = P ÷ U<br>i = 1100 ÷ 220 = <b>5 A</b>'},
+{t:'mc',q:'Dizer que um aparelho tem potência maior significa que ele…',o:['Usa mais energia a cada segundo','Funciona com menos tensão','Sempre tem menos resistência','Fica mais tempo ligado'],a:0,dica:'Potência tem a ver com rapidez.',exp:'Potência é a rapidez com que o aparelho transforma energia: 1 W = 1 joule por segundo.'}]},
+{nome:'Cronômetro de Joules',tag:'J',css:'#9dff5c',formula:'E = P · t  (J)',
+story:'O Cronômetro de Joules mede quanta energia cada aparelho gasta enquanto fica ligado. Calcule a energia em joules.',
+fim:'Cronômetro de Joules funcionando! Watt com segundo dá joule.',
+lesson:`<h3>Energia consumida</h3><p>A energia que um aparelho gasta depende de <b>duas coisas</b>: da sua potência e do <b>tempo</b> que ele fica ligado.</p>
+<div class="formula">E = P · t<small>potência em <b>W</b> × tempo em <b>s</b> = energia em <b>joules (J)</b></small></div>
+<div class="grid2"><div class="chip"><b>1 minuto</b> = 60 s</div><div class="chip"><b>1 hora</b> = 3600 s</div><div class="chip"><b>1 W</b> = 1 J a cada segundo</div></div>
+<div class="ex"><b>Atenção:</b> se o tempo vier em minutos, transforme em segundos antes! 3 min = 3 × 60 = 180 s.</div>
+<div class="ex"><b>Exemplo:</b> aparelho de 20 W por 10 s → E = 20 × 10 = <b>200 J</b>.</div>`,
+q:[
+{t:'num',q:'Uma lâmpada de 100 W permanece ligada durante 30 segundos. Qual é a energia consumida, em joules?',a:3000,u:'J',dica:'E = P × t, com P em W e t em s.',sol:'E = P × t<br>E = 100 × 30 = <b>3000 J</b>'},
+{t:'num',q:'Um ventilador de 60 W fica ligado por 2 minutos. Qual é a energia em joules?',a:7200,u:'J',dica:'Primeiro passe os minutos para segundos: 1 min = 60 s.',sol:'t = 2 × 60 = 120 s<br>E = 60 × 120 = <b>7200 J</b>'},
+{t:'num',q:'Um aparelho consumiu 5000 J em 10 segundos. Qual é a sua potência?',a:500,u:'W',dica:'Se E = P × t, então P = E ÷ t.',sol:'P = E ÷ t<br>P = 5000 ÷ 10 = <b>500 W</b>'},
+{t:'mc',q:'Para obter a energia em joules (J) com a potência em watts (W), o tempo deve estar em…',o:['Segundos (s)','Horas (h)','Minutos (min)','Dias'],a:0,dica:'Joule é uma unidade pequena…',exp:'Watt × segundo = joule. Se o tempo vier em minutos ou horas, converta para segundos.'}]},
+{nome:'Central de Consumo',tag:'kWh',css:'#ffe14d',formula:'E = P · t  (kWh)',
+story:'A Central de Consumo calcula a conta de luz da estação. Calcule o consumo de energia em kWh.',
+fim:'Central de Consumo ligada! Quilowatt vezes hora dá kWh, a unidade da conta de luz.',
+lesson:`<h3>O quilowatt-hora (kWh)</h3><p>O joule é pequeno demais para medir o consumo de uma casa inteira. Por isso a conta de luz usa o <b>quilowatt-hora (kWh)</b>.</p>
+<div class="formula">E = P · t<small>potência em <b>kW</b> × tempo em <b>h</b> = energia em <b>kWh</b></small></div>
+<div class="grid2"><div class="chip"><b>W → kW:</b> divida por 1000<br><small>2500 W = 2,5 kW</small></div><div class="chip"><b>min → h:</b> divida por 60<br><small>30 min = 0,5 h</small></div><div class="chip"><b>Consumo do mês:</b> consumo de 1 dia × número de dias</div></div>
+<div class="ex"><b>Exemplo:</b> TV de 100 W ligada 5 h por dia, durante 30 dias.<br>100 W = 0,1 kW → 0,1 × 5 = 0,5 kWh por dia → 0,5 × 30 = <b>15 kWh</b> no mês.</div>`,
+q:[
+{t:'num',q:'Uma air fryer tem potência de 1500 W. Quanto é isso em quilowatts (kW)?',a:1.5,u:'kW',dica:'Para passar de W para kW, divida por 1000.',sol:'1500 ÷ 1000 = <b>1,5 kW</b>'},
+{t:'num',q:'Uma geladeira de 200 W fica ligada 24 horas por dia. Qual é o consumo em 30 dias, em kWh?',a:144,u:'kWh',dica:'Passe 200 W para kW, calcule o consumo de 1 dia (kW × h) e depois multiplique por 30.',sol:'P = 200 ÷ 1000 = 0,2 kW<br>Por dia: 0,2 × 24 = 4,8 kWh<br>Em 30 dias: 4,8 × 30 = <b>144 kWh</b>'},
+{t:'num',q:'Um chuveiro de 4000 W é usado 30 minutos por dia. Qual é o consumo em 30 dias, em kWh?',a:60,u:'kWh',dica:'30 minutos = 0,5 hora. 4000 W = 4 kW.',sol:'P = 4000 ÷ 1000 = 4 kW · t = 0,5 h por dia<br>Por dia: 4 × 0,5 = 2 kWh<br>Em 30 dias: 2 × 30 = <b>60 kWh</b>'},
+{t:'mc',q:'1 kWh é a energia consumida por um aparelho de 1000 W ligado durante…',o:['1 hora','1 segundo','1 minuto','1 dia'],a:0,dica:'kWh = quilowatt × hora.',exp:'1000 W = 1 kW, e 1 kW × 1 h = 1 kWh. É a unidade que aparece na conta de luz.'}]}
+];
+const COLORS=['#ff8a3d','#3fd0ff','#9dff5c','#ff5ca8','#ffe14d','#c9d3e6'];
+
+/* ---------- estado ---------- */
+const st={name:'VOLT-8',color:COLORS[0],xp:0,done:Array(7).fill(false),stars:Array(7).fill(0),started:false,ui:false,finished:false,sound:true};
+
+/* ---------- som ---------- */
+let AC=null;
+function tone(f,d=.12,type='sine',v=.12,delay=0){if(!st.sound||!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+delay;o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const sfx={ok(){tone(660,.12,'triangle');tone(990,.18,'triangle',.12,.1)},no(){tone(180,.25,'sawtooth',.07)},bit(){tone(1300,.08,'square',.05)},click(){tone(500,.05,'square',.04)},win(){[523,659,784,1046].forEach((f,i)=>tone(f,.25,'triangle',.12,i*.12))}};
+
+/* ---------- HUD helpers ---------- */
+$('#cells').innerHTML=S.map((s,i)=>`<div class="cell" style="--c:${s.css}" title="${s.nome}"></div>`).join('');
+function hud(){const n=st.done.filter(Boolean).length;$('#xp').textContent=`${st.xp} XP · ${n}/7 células`;document.querySelectorAll('.cell').forEach((c,i)=>c.classList.toggle('on',st.done[i]));$('#mname').textContent=st.name}
+let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),900)}
+$('#mgrid').innerHTML=[['Resistores em série','Req = R1 + R2 + R3'],['Paralelo (iguais)','Req = R ÷ nº de resistores'],['Paralelo (dois diferentes)','Req = (R1 × R2) ÷ (R1 + R2)'],['Paralelo (vários)','1/Req = 1/R1 + 1/R2 + …'],['Lei de Ohm','U = R · i   ·   i = U ÷ R   ·   R = U ÷ i'],['Potência','P = U · i   ·   i = P ÷ U'],['Energia em joules','E = P · t  (W × s = J)'],['Energia em kWh','E = P · t  (kW × h = kWh)'],['Conversões','1 kW = 1000 W · 1 min = 60 s · 1 h = 3600 s'],['Unidades','U → V · i → A · R → Ω · P → W']].map(a=>`<div class="chip" style="--c:#3ff0ff"><b>${a[0]}</b><br><span class="h" style="font-size:15px">${a[1]}</span></div>`).join('');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{b.closest('.ov').classList.add('hidden');st.ui=!$('#term').classList.contains('hidden')||!$('#final').classList.contains('hidden')});
+$('#bManual').onclick=()=>{sfx.click();$('#manual').classList.remove('hidden');st.ui=true};
+$('#bHelp').onclick=()=>{sfx.click();$('#help').classList.remove('hidden');st.ui=true};
+$('#bHow').onclick=()=>{$('#help').classList.remove('hidden')};
+$('#bSound').onclick=()=>{st.sound=!st.sound;$('#bSound').textContent='Som: '+(st.sound?'on':'off')};
+
+/* ---------- diálogo ---------- */
+let dq=[],dcb=null,typing=null,dfull='';
+function say(lines,cb){dq=lines.slice();dcb=cb||null;$('#dialog').classList.remove('hidden');nextLine()}
+function nextLine(){if(typing){clearInterval(typing);typing=null;$('#dtext').textContent=dfull;return}
+ if(!dq.length){$('#dialog').classList.add('hidden');const c=dcb;dcb=null;c&&c();return}
+ dfull=dq.shift().replace('{n}',st.name);let i=0;$('#dtext').textContent='';
+ typing=setInterval(()=>{i+=2;$('#dtext').textContent=dfull.slice(0,i);if(i>=dfull.length){clearInterval(typing);typing=null}},22);tone(880,.04,'square',.03)}
+$('#dialog').onclick=nextLine;
+
+function main(){
+if(!window.THREE){$('#loading').textContent='Não foi possível carregar o 3D. Verifique a internet e recarregue a página.';return}
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+$('#world').appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x060a1c);scene.fog=new THREE.Fog(0x060a1c,80,200);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,700);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:.3},o));
+const G=(c,i=1.4)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:i,roughness:.4});
+function mesh(geo,mat,x=0,y=0,z=0,p){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(p||scene).add(m);return m}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),C=(a,b,h,s=20)=>new THREE.CylinderGeometry(a,b,h,s),SP=(r,s=20)=>new THREE.SphereGeometry(r,s,s*.75|0);
+
+/* luzes e céu */
+scene.add(new THREE.HemisphereLight(0x9fc4ff,0x221a40,.75));
+const sun=new THREE.DirectionalLight(0xfff2e0,.85);sun.position.set(40,70,25);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-62,right:62,top:62,bottom:-62,far:200});sun.shadow.mapSize.set(1536,1536);scene.add(sun);
+{const n=1800,p=new Float32Array(n*3);for(let i=0;i<n;i++){const u=Math.random()*2-1,a=Math.random()*6.283,r=400,s=Math.sqrt(1-u*u);p[i*3]=r*s*Math.cos(a);p[i*3+1]=Math.abs(r*u)*0.9+10;p[i*3+2]=r*s*Math.sin(a)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe3ff,size:2,sizeAttenuation:false,fog:false})))}
+const planet=new THREE.Mesh(SP(60,48),new THREE.MeshStandardMaterial({color:0xff7a4a,emissive:0x5a1a10,emissiveIntensity:.6,roughness:1,fog:false}));planet.position.set(-170,70,-260);scene.add(planet);
+const pring=new THREE.Mesh(new THREE.TorusGeometry(95,4,6,80),new THREE.MeshBasicMaterial({color:0xffc08a,transparent:true,opacity:.45,fog:false}));pring.position.copy(planet.position);pring.rotation.set(1.2,.3,.2);scene.add(pring);
+const moon=new THREE.Mesh(SP(14,24),new THREE.MeshStandardMaterial({color:0x8fb8ff,emissive:0x1d3a7a,emissiveIntensity:.7,fog:false}));moon.position.set(190,110,-160);scene.add(moon);
+
+/* plataforma */
+const fc=document.createElement('canvas');fc.width=fc.height=1024;{const g=fc.getContext('2d');g.fillStyle='#151e3c';g.fillRect(0,0,1024,1024);
+ for(let i=0;i<=1024;i+=32){g.strokeStyle=i%128?'rgba(100,150,255,.13)':'rgba(100,150,255,.28)';g.lineWidth=2;g.beginPath();g.moveTo(i,0);g.lineTo(i,1024);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(1024,i);g.stroke()}
+ g.strokeStyle='rgba(63,240,255,.4)';g.lineWidth=5;[110,250,500].forEach(r=>{g.beginPath();g.arc(512,512,r,0,7);g.stroke()})}
+const ftex=new THREE.CanvasTexture(fc);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(56,80),M(0xffffff,{map:ftex,roughness:.85,metalness:.15}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+mesh(C(56,54,2.4,80),M(0x1b2448),0,-1.21,0);
+const under=mesh(new THREE.ConeGeometry(54,30,40),M(0x10162e,{emissive:0x0a1030}),0,-17.4,0);under.rotation.x=Math.PI;
+const rim=new THREE.Mesh(new THREE.TorusGeometry(56,.3,8,120),G(0x3ff0ff,1.2));rim.rotation.x=Math.PI/2;rim.position.y=.15;scene.add(rim);
+for(let i=0;i<24;i++){const a=i/24*6.283;const post=mesh(C(.18,.22,2.2,8),M(0x2b3866),Math.cos(a)*55,1.1,Math.sin(a)*55);mesh(SP(.28,10),G(i%2?0x3ff0ff:0xff8a3d,2),0,1.25,0,post)}
+/* rochas flutuantes */
+const rocks=[];for(let i=0;i<10;i++){const a=Math.random()*6.283,r=72+Math.random()*30;const k=mesh(new THREE.DodecahedronGeometry(2+Math.random()*4,0),M(0x2a2f52,{roughness:.9}),Math.cos(a)*r,-6+Math.random()*16,Math.sin(a)*r);rocks.push({m:k,o:Math.random()*6})}
+
+function textSprite(txt,color='#ffffff',h=1.6,bg='rgba(8,14,38,.82)'){const c=document.createElement('canvas'),g=c.getContext('2d'),f='64px "Russo One", sans-serif';g.font=f;const w=Math.ceil(g.measureText(txt).width)+70;c.width=w;c.height=110;g.font=f;
+ g.fillStyle=bg;g.strokeStyle=color;g.lineWidth=5;const r=26;g.beginPath();g.moveTo(r,4);g.arcTo(w-4,4,w-4,106,r);g.arcTo(w-4,106,4,106,r);g.arcTo(4,106,4,4,r);g.arcTo(4,4,w-4,4,r);g.closePath();g.fill();g.stroke();
+ g.fillStyle=color;g.textBaseline='middle';g.textAlign='center';g.fillText(txt,w/2,58);
+ const t=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,fog:false}));s.scale.set(h*w/110,h,1);return s}
+
+/* núcleo central */
+const core={g:new THREE.Group(),k:0};scene.add(core.g);
+mesh(C(5.5,6.2,1.2,40),M(0x2a3566),0,.6,0,core.g);mesh(C(4.2,4.6,.6,40),M(0x3a477a),0,1.5,0,core.g);
+const coreInner=mesh(C(1.5,1.5,10,24),G(0x3ff0ff,.25),0,6.8,0,core.g);
+const glass=new THREE.Mesh(C(3,3,10.4,32),new THREE.MeshStandardMaterial({color:0x9fe9ff,transparent:true,opacity:.18,roughness:.1,metalness:.2}));glass.position.y=6.8;core.g.add(glass);
+mesh(C(3.4,3.4,.6,32),M(0x3a477a),0,12.2,0,core.g);
+const orb=mesh(SP(1.2),G(0x3ff0ff,.5),0,13.8,0,core.g);
+const crings=[0,1,2].map(i=>{const r=new THREE.Mesh(new THREE.TorusGeometry(4+i*.9,.12,8,64),G([0x3ff0ff,0xff8a3d,0xffe14d][i],.6));r.position.y=4+i*3;core.g.add(r);return r});
+const coreLight=new THREE.PointLight(0x3ff0ff,.6,45);coreLight.position.y=8;scene.add(coreLight);
+const coreLabel=textSprite('NÚCLEO DE ENERGIA','#3ff0ff',1.8);coreLabel.position.y=17;scene.add(coreLabel);
+const colliders=[{x:0,z:0,r:6.2}];
+
+/* setores */
+const PROPS=buildProps();
+const sectors=S.map((s,i)=>{
+ const a=i/7*6.283-Math.PI/2,ca=Math.cos(a),sa=Math.sin(a),col=new THREE.Color(s.css);
+ const pc={x:ca*38,z:sa*38};const o={a,col,k:0,on:false};
+ const pad=mesh(C(10,10.4,.4,48),M(0x1e2a55),pc.x,.2,pc.z);
+ o.ring=new THREE.Mesh(new THREE.TorusGeometry(10,.22,8,80),G(col,.25));o.ring.rotation.x=Math.PI/2;o.ring.position.set(pc.x,.45,pc.z);scene.add(o.ring);
+ /* cabo até o núcleo */
+ const len=21;o.cableMat=M(0x2a2f45,{emissive:col,emissiveIntensity:0});
+ const cable=mesh(B(.5,.18,len),o.cableMat,ca*(6.5+len/2),.1,sa*(6.5+len/2));cable.rotation.y=-a+Math.PI/2;
+ o.pulse=mesh(SP(.4,12),G(col,2.2),0,.4,0);o.pulse.visible=false;
+ /* terminal */
+ const tp={x:ca*26,z:sa*26};o.tp=tp;const term=new THREE.Group();term.position.set(tp.x,0,tp.z);term.rotation.y=-a-Math.PI/2;scene.add(term);
+ mesh(B(1.8,1.3,1.1),M(0x2b3866),0,.65,0,term);const scr=mesh(B(1.6,.9,.12),G(col,.9),0,1.55,.35,term);scr.rotation.x=-.6;
+ o.holo=new THREE.Mesh(new THREE.TorusGeometry(.9,.07,8,40),G(col,1.6));o.holo.position.y=3;term.add(o.holo);
+ o.holoCore=mesh(new THREE.OctahedronGeometry(.4),G(col,1.4),0,3,0,term);
+ colliders.push({x:tp.x,z:tp.z,r:1.3});
+ o.label=textSprite(`${i+1}. ${s.nome}`,s.css,1.3);o.label.position.set(tp.x,5.4,tp.z);scene.add(o.label);
+ /* adereço temático */
+ const p=new THREE.Group();p.position.set(pc.x,.4,pc.z);p.lookAt(0,.4,0);scene.add(p);o.prop=p;
+ const fs=textSprite(s.formula,s.css,1.7);fs.position.set(pc.x,9.2,pc.z);scene.add(fs);o.fs=fs;
+ o.upd=PROPS[i](p,col);colliders.push({x:pc.x+Math.cos(a)*0,z:pc.z,r:4.2});
+ return o});
+
+function buildProps(){return[
+ (p,col)=>{ /* aparelhos: lâmpada, ventilador, TV */
+  mesh(C(.9,1.1,.6),M(0x4a557f),0,.3,0,p);mesh(C(.35,.35,1.6),M(0x8d97b8),0,1.4,0,p);
+  const bm=G(0xfff1b0,0);bm.color.set(0x5d5a48);const bulb=mesh(SP(1.3),bm,0,3,0,p);
+  const L=new THREE.PointLight(0xffd27a,0,16);L.position.set(0,3,0);p.add(L);
+  const fan=new THREE.Group();fan.position.set(-3.4,3,0);p.add(fan);mesh(C(.15,.25,3),M(0x8d97b8),-3.4,1.5,0,p);mesh(SP(.4,12),M(0xc8d2e6),0,0,.1,fan);
+  const bl=new THREE.Group();bl.position.z=.25;fan.add(bl);for(let k=0;k<3;k++){const b=mesh(B(.38,1.6,.06),M(col),0,.85,0,new THREE.Group());const piv=b.parent;piv.rotation.z=k*2.094;bl.add(piv)}
+  mesh(B(2.8,1.9,.35),M(0x20263d),3.4,2.2,0,p);mesh(B(.2,1.3,.2),M(0x4a557f),3.4,.65,0,p);const scr=mesh(B(2.5,1.6,.05),G(col,0),3.4,2.2,.2,p);
+  return(t,dt,k)=>{bm.emissiveIntensity=k*1.8;bm.color.setRGB(.36+.64*k,.35+.6*k,.28+.4*k);L.intensity=k*1.6;bl.rotation.z+=dt*14*k;scr.material.emissiveIntensity=k*(1+.3*Math.sin(t*6));scr.material.emissive.setHSL((t*.1)%1,.8,.5)}},
+ (p,col)=>{ /* série */
+  mesh(B(11,.15,.15),M(0xff8a3d,{metalness:.8}),0,1.6,0,p);[-4.6,4.6].forEach(x=>mesh(C(.15,.2,1.6,8),M(0x4a557f),x,.8,0,p));
+  [-3,0,3].forEach((x,j)=>{const r=mesh(C(.5,.5,1.7),M(0xe6d3a8),x,1.6,0,p);r.rotation.z=Math.PI/2;[-.45,-.15,.2].forEach((dx,q)=>{const b=mesh(C(.52,.52,.16),M([0xd33,0x333,0xfc3,0x63f][(j+q)%4]),x+dx,1.6,0,p);b.rotation.z=Math.PI/2})});
+  const pul=[0,1,2].map(()=>mesh(SP(.28,10),G(col,2.5),0,1.6,0,p));
+  return(t,dt,k)=>pul.forEach((m,q)=>{m.visible=k>.3;m.position.x=-5.5+((t*3+q*3.7)%11)})},
+ (p,col)=>{ /* paralelo */
+  [.8,3.6].forEach(y=>mesh(B(8,.15,.15),M(0xff8a3d,{metalness:.8}),0,y,0,p));[-4,4].forEach(x=>mesh(C(.15,.2,3.8,8),M(0x4a557f),x,1.9,-.3,p));
+  const xs=[-2.6,0,2.6];xs.forEach((x,j)=>{mesh(C(.06,.06,2.8,6),M(0xff8a3d),x,2.2,0,p);mesh(C(.45,.45,1.4),M(0xe6d3a8),x,2.2,0,p);[-.4,-.1,.25].forEach((dy,q)=>mesh(C(.47,.47,.14),M([0xd33,0x333,0xfc3,0x63f][(j+q)%4]),x,2.2+dy,0,p))});
+  const pul=xs.map(x=>mesh(SP(.24,10),G(col,2.5),x,3.4,.4,p));
+  return(t,dt,k)=>pul.forEach((m,q)=>{m.visible=k>.3;m.position.y=3.5-((t*1.6+q*.33)%1)*2.7})},
+ (p,col)=>{ /* ohm: bateria + torre */
+  mesh(C(1.3,1.3,3.2,28),M(0x20263d),-2.4,1.6,0,p);const band=mesh(C(1.32,1.32,.9,28),G(col,.2),-2.4,2.6,0,p);mesh(C(.45,.45,.5,16),M(0xc8d2e6,{metalness:.8}),-2.4,3.45,0,p);
+  mesh(C(.25,.4,5,10),M(0x8d97b8,{metalness:.7}),2.4,2.5,0,p);const rs=[1.5,3,4.3].map((y,q)=>{const r=new THREE.Mesh(new THREE.TorusGeometry(.9-q*.18,.08,8,30),G(col,.3));r.position.set(2.4,y,0);r.rotation.x=Math.PI/2;p.add(r);return r});
+  const top=mesh(SP(.5,14),G(0xffffff,.2),2.4,5.3,0,p);const sp=[0,1,2,3,4].map(()=>mesh(B(.12,.6,.12),G(0xbff8ff,3),2.4,5.3,0,p));
+  return(t,dt,k)=>{band.material.emissiveIntensity=.2+k*1.4;rs.forEach((r,q)=>r.material.emissiveIntensity=.3+k*(1+Math.sin(t*6-q))); top.material.emissiveIntensity=k*2.5;sp.forEach(s=>{s.visible=k>.5&&Math.random()<.5;s.position.set(2.4+(Math.random()-.5)*2,5.3+(Math.random()-.5)*1.6,(Math.random()-.5)*2);s.rotation.z=Math.random()*3})}},
+ (p,col)=>{ /* reator */
+  mesh(C(2.3,2.6,.7,32),M(0x2b3866),0,.35,0,p);mesh(C(.5,.8,1.6,16),M(0x4a557f),0,1.4,0,p);const c=mesh(SP(1,24),G(col,.2),0,3,0,p);
+  const rs=[1.8,2.3,2.8].map((r,q)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(r,.13,10,60),M(0xc8d2e6,{metalness:.8,emissive:col,emissiveIntensity:0}));m.position.y=3;p.add(m);m.castShadow=true;return m});
+  return(t,dt,k)=>{c.material.emissiveIntensity=.2+k*2*(1+.2*Math.sin(t*8));const s=.15+k*2.2;rs[0].rotation.x+=dt*s;rs[1].rotation.y+=dt*s*1.3;rs[2].rotation.z+=dt*s*.8;rs[2].rotation.x+=dt*s*.4;rs.forEach(r=>r.material.emissiveIntensity=k*.8)}},
+ (p,col)=>{ /* cronômetro */
+  mesh(B(.5,2.4,.5),M(0x4a557f),0,1.2,0,p);const d=mesh(C(2.2,2.2,.35,40),M(0xdfe6f5),0,4.4,0,p);d.rotation.x=Math.PI/2;
+  const rim2=new THREE.Mesh(new THREE.TorusGeometry(2.2,.15,8,48),G(col,.3));rim2.position.set(0,4.4,0);p.add(rim2);
+  for(let q=0;q<12;q++){const a=q/12*6.283;mesh(B(.12,.35,.05),M(0x20263d),Math.sin(a)*1.85,4.4+Math.cos(a)*1.85,.2,p).rotation.z=-a}
+  const hand=new THREE.Group();hand.position.set(0,4.4,.24);p.add(hand);mesh(B(.14,1.7,.06),M(0xff5a6e),0,.75,0,hand);
+  const bm=G(0xfff1b0,0);const bulb=mesh(SP(.7,16),bm,3,1.2,0,p);mesh(C(.4,.5,.5,12),M(0x8d97b8),3,.3,0,p);
+  return(t,dt,k)=>{hand.rotation.z-=dt*2.4*k;rim2.material.emissiveIntensity=.3+k*1.5;bm.emissiveIntensity=k*2}},
+ (p,col)=>{ /* casa + medidor */
+  mesh(B(4.4,2.8,3.6),M(0xc9d3e6),0,1.4,0,p);const roof=mesh(new THREE.ConeGeometry(3.6,2,4),M(0x6f4bd8),0,3.8,0,p);roof.rotation.y=Math.PI/4;
+  mesh(B(.9,1.6,.08),M(0x5b3a1f),0,.8,1.82,p);const wm=G(0xffe48a,0);[-1.4,1.4].forEach(x=>mesh(B(.9,.8,.08),wm,x,1.7,1.82,p));
+  mesh(B(1.1,1.5,.5),M(0x20263d),3.2,1.5,.5,p);const disc=mesh(C(.35,.35,.06,20),M(0xc8d2e6,{metalness:.8}),3.2,1.3,.78,p);disc.rotation.x=Math.PI/2;
+  const lcd=mesh(B(.8,.3,.04),G(col,.1),3.2,1.9,.77,p);
+  return(t,dt,k)=>{wm.emissiveIntensity=k*1.6;wm.color.setRGB(.3+.7*k,.3+.6*k,.3+.25*k);disc.rotation.y+=dt*8*k;lcd.material.emissiveIntensity=.1+k*1.5}}
+]}
+/* (ordem de criação) */
+
+/* robô */
+function buildRobot(color){
+ const r=new THREE.Group();const body=M(color,{metalness:.35,roughness:.45}),dark=M(0x1b2033,{metalness:.6,roughness:.4}),metal=M(0xd6deef,{metalness:.6,roughness:.3}),glow=G(0x3ff0ff,1.8);
+ const leg=x=>{const h=new THREE.Group();h.position.set(x,1.05,0);r.add(h);mesh(B(.48,.9,.52),dark,0,-.42,0,h);mesh(B(.58,.26,.78),body,0,-.92,.08,h);return h};
+ const legL=leg(-.34),legR=leg(.34);
+ mesh(B(1.35,.22,.88),dark,0,1.12,0,r);mesh(B(1.4,1.15,.86),body,0,1.78,0,r);mesh(B(.62,.36,.06),glow,0,1.86,.44,r);
+ const arm=x=>{const h=new THREE.Group();h.position.set(x,2.2,0);r.add(h);mesh(B(.38,.5,.44),body,0,-.1,0,h);mesh(B(.32,.62,.36),dark,0,-.6,0,h);mesh(B(.42,.32,.46),metal,0,-1.04,0,h);return h};
+ const armL=arm(-.9),armR=arm(.9);
+ const head=new THREE.Group();head.position.y=2.45;r.add(head);mesh(B(.3,.18,.3),dark,0,.06,0,head);
+ mesh(B(1.15,.92,.98),metal,0,.6,0,head);mesh(B(.96,.44,.06),M(0x0a0f22,{metalness:.9,roughness:.15}),0,.64,.5,head);
+ [-.22,.22].forEach(x=>mesh(B(.2,.15,.04),glow,x,.66,.54,head));mesh(B(1.18,.16,1),body,0,1.1,0,head);
+ mesh(C(.04,.04,.55,6),dark,.3,1.4,0,head);const ant=mesh(SP(.12,10),G(0xff8a3d,2.2),.3,1.7,0,head);
+ mesh(B(.86,.95,.42),body,0,1.8,-.62,r);[-.2,.2].forEach(x=>mesh(B(.12,.6,.04),glow,x,1.85,-.84,r));[-.24,.24].forEach(x=>mesh(C(.15,.18,.3,10),metal,x,1.2,-.66,r));
+ const flame=new THREE.Group();r.add(flame);[-.24,.24].forEach(x=>{const f=new THREE.Mesh(new THREE.ConeGeometry(.16,.8,10),G(0xff9a3d,3));f.rotation.x=Math.PI;f.position.set(x,.68,-.66);flame.add(f)});flame.visible=false;
+ scene.add(r);return{g:r,legL,legR,armL,armR,head,flame,body,ant}}
+
+/* ---------- jogador ---------- */
+const R=buildRobot(st.color);
+const pos=new THREE.Vector3(0,0,15),tmp=new THREE.Vector3();
+let vy=0,face=Math.PI,camYaw=0,camPitch=.4,camDist=11,onGround=true,walkT=0,wantJump=false,arrived=0,finalT=0;
+const joyV={x:0,y:0};
+
+/* bits dourados */
+const bitGeo=new THREE.OctahedronGeometry(.38),bitMat=G(0xffd23f,1.6),bits=[];
+for(let n=0;bits.length<30&&n<800;n++){const a=Math.random()*6.283,r=9+Math.random()*44,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(colliders.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+1.6)||bits.some(b=>Math.hypot(x-b.m.position.x,z-b.m.position.z)<3))continue;
+ const m=mesh(bitGeo,bitMat,x,1.2,z);m.castShadow=false;bits.push({m,o:Math.random()*6,got:false})}
+
+/* efeitos finais */
+const beam=new THREE.Mesh(C(1.4,1.4,160,24,1),new THREE.MeshBasicMaterial({color:0x7ff7ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));beam.position.y=80;scene.add(beam);
+const NP=600,pp=new Float32Array(NP*3),pc=new Float32Array(NP*3),pv=[];
+const pal=[0x3ff0ff,0xff8a3d,0xffe14d,0x9dff5c,0xff5ca8].map(c=>new THREE.Color(c));
+for(let i=0;i<NP;i++){const c=pal[i%5];pc.set([c.r,c.g,c.b],i*3);pp[i*3+1]=-999;pv.push(new THREE.Vector3())}
+const pgeo=new THREE.BufferGeometry();pgeo.setAttribute('position',new THREE.BufferAttribute(pp,3));pgeo.setAttribute('color',new THREE.BufferAttribute(pc,3));
+const burst=new THREE.Points(pgeo,new THREE.PointsMaterial({size:.5,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(burst);
+function fireBurst(){for(let i=0;i<NP;i++){pp[i*3]=0;pp[i*3+1]=14;pp[i*3+2]=0;const u=Math.random()*2-1,a=Math.random()*6.283,s=Math.sqrt(1-u*u),v=10+Math.random()*18;pv[i].set(s*Math.cos(a)*v,Math.abs(u)*v+6,s*Math.sin(a)*v)}pgeo.attributes.position.needsUpdate=true}
+
+/* células voando até o núcleo */
+const flyers=[];
+function launchCell(i){const o=sectors[i];const m=mesh(new THREE.OctahedronGeometry(.7),G(o.col,2.5),o.tp.x,3,o.tp.z);const L=new THREE.PointLight(o.col,1.5,10);m.add(L);
+ flyers.push({m,from:new THREE.Vector3(o.tp.x,3,o.tp.z),to:new THREE.Vector3(0,13.8,0),f:0,done(){o.on=true;arrived++;
+  scene.remove(o.label);o.label=textSprite(`✓ ${i+1}. ${S[i].nome}`,S[i].css,1.3);o.label.position.set(o.tp.x,5.4,o.tp.z);scene.add(o.label);sfx.win()}})}
+
+/* ---------- controles ---------- */
+const keys={};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!st.started)return;
+ const dlg=!$('#dialog').classList.contains('hidden');
+ if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+ if(dlg&&(e.code==='Space'||e.code==='Enter')){nextLine();return}
+ if(st.ui)return;keys[e.code]=true;
+ if(e.code==='Space')wantJump=true;if(e.code==='KeyE')act()});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+const cv=renderer.domElement;let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||!st.started)return;camYaw-=(e.clientX-drag.x)*.006;camPitch=Math.max(.08,Math.min(1.15,camPitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>drag=null));
+cv.addEventListener('wheel',e=>{camDist=Math.max(6,Math.min(18,camDist+e.deltaY*.01));e.preventDefault()},{passive:false});
+const joy=$('#joy'),knob=$('#knob');let jid=null,jc=null;
+function jmove(e){let dx=e.clientX-jc.x,dy=e.clientY-jc.y;const d=Math.hypot(dx,dy),m=48;if(d>m){dx*=m/d;dy*=m/d}knob.style.transform=`translate(${dx}px,${dy}px)`;joyV.x=dx/m;joyV.y=-dy/m}
+joy.addEventListener('pointerdown',e=>{jid=e.pointerId;const r=joy.getBoundingClientRect();jc={x:r.left+r.width/2,y:r.top+r.height/2};try{joy.setPointerCapture(jid)}catch(_){}jmove(e)});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===jid)jmove(e)});
+['pointerup','pointercancel'].forEach(n=>joy.addEventListener(n,()=>{jid=null;joyV.x=joyV.y=0;knob.style.transform=''}));
+$('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();if(!st.ui)wantJump=true});
+$('#bAct').addEventListener('pointerdown',e=>{e.preventDefault();if(!st.ui)act()});
+$('#prompt').onclick=()=>{if(!st.ui)act()};
+
+/* ---------- interação ---------- */
+let near=null,nearKey='';
+function act(){if(!near)return;if(near.type==='s')openSector(near.i);else if(near.type==='core')activateCore()}
+function activateCore(){st.finished=true;st.ui=true;$('#prompt').classList.add('hidden');
+ say(['Todas as células chegaram. Ligando o Núcleo em 3, 2, 1...'],()=>{finalT=.001;fireBurst();sfx.win();setTimeout(()=>{if(!st.shown){st.shown=true;showFinal()}},3800);setTimeout(()=>{tone(220,1.2,'sawtooth',.06)},300)})}
+
+/* ---------- terminal / perguntas ---------- */
+let Q=null;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function openSector(i){for(const k in keys)keys[k]=false;st.ui=true;sfx.click();$('#prompt').classList.add('hidden');Q={i,qi:-1,tries:0,first:0,gain:0,review:st.done[i],fly:false};renderTerm();$('#term').classList.remove('hidden')}
+function closeTerm(){$('#term').classList.add('hidden');st.ui=false;if(Q&&Q.fly){const i=Q.i;launchCell(i);const n=st.done.filter(Boolean).length;
+ setTimeout(()=>say([S[i].fim,n===7?'As 7 células estão indo para o Núcleo! Vá até o centro da estação e ative-o!':`Faltam ${7-n} setor${7-n>1?'es':''}. Siga a seta no topo da tela!`]),1700)}Q=null}
+const head=(s,i)=>`<div class="mhead"><div class="badge" style="--c:${s.css}">${s.tag}</div><div><small>Setor ${i+1} de 7${Q.review?' · modo revisão':''}</small><h2 class="h">${s.nome}</h2></div></div>`;
+function renderTerm(){const s=S[Q.i],c=$('#tcard');c.style.setProperty('--c',s.css);c.scrollTop=0;
+ if(Q.qi<0){c.innerHTML=head(s,Q.i)+`<div class="story"><div class="aria"></div><div><b style="color:var(--cyan)">Faísca:</b> ${s.story}</div></div><div class="lesson"><h3 style="margin-top:0">Banco de dados</h3>${s.lesson}</div><div class="row"><button class="btn" id="go">Começar desafio · ${s.q.length} perguntas</button><button class="btn alt" id="leave">Voltar depois</button></div>`;
+  $('#go').onclick=()=>{sfx.click();Q.qi=0;Q.tries=0;renderTerm()};$('#leave').onclick=closeTerm;return}
+ if(Q.qi>=s.q.length)return renderEnd();
+ const q=s.q[Q.qi];let body;
+ if(q.t==='mc'){Q.order=shuffle(q.o.map((_,k)=>k));body=`<div class="opts">${Q.order.map((k,j)=>`<button class="opt" data-k="${k}"><span>${'ABCD'[j]}</span>${q.o[k]}</button>`).join('')}</div>`}
+ else body=`<div class="numrow"><input class="in" id="ans" inputmode="decimal" autocomplete="off" placeholder="sua resposta" aria-label="Resposta"><span class="unit">${q.u}</span><button class="btn" id="ok">Confirmar</button></div><p style="font-size:14px;color:var(--soft);margin:8px 0 0">Faça a conta no caderno e digite só o número (use vírgula para decimais).</p>`;
+ c.innerHTML=head(s,Q.i)+`<div class="qtop"><b>Pergunta ${Q.qi+1} de ${s.q.length}</b><div class="dots">${s.q.map((_,k)=>`<i class="${k<Q.qi?'d':k===Q.qi?'c':''}"></i>`).join('')}</div></div><div class="qtext">${q.q}</div>${body}
+ <div><button class="hint" id="hint">Pedir dica</button><button class="hint" id="rev">Rever o banco de dados</button></div><div id="fb"></div>`;
+ $('#hint').onclick=()=>{sfx.click();fb('tip',`<div class="tt">Dica</div>${q.dica}`)};
+ $('#rev').onclick=()=>{sfx.click();fb('tip',`<div class="lesson">${s.lesson}</div>`)};
+ if(q.t==='mc')c.querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(+b.dataset.k===q.a,b));
+ else{const inp=$('#ans'),go=()=>{const v=parseNum(inp.value);if(isNaN(v)){fb('tip','<div class="tt">Opa!</div>Digite um número para responder.');return}if(q.inv&&Math.abs(v-1/q.a)<=.011){sfx.no();fb('tip',`<div class="tt">Quase lá!</div>Você achou <b>1/Req = ${String(+v.toFixed(3)).replace('.',',')}</b>. Esse número ainda não é a resistência: falta <b>inverter a fração</b>. Se 1/Req = 4/12, então Req = 12/4.`);inp.select();return}answer(Math.abs(v-q.a)<=Math.max(.011,Math.abs(q.a)*.01),null)};
+  $('#ok').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>inp.focus(),50)}}
+function parseNum(t){t=String(t).trim().replace(/\s/g,'');if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');t=t.replace(',','.').replace(/[^\d.\-]/g,'');return t===''?NaN:parseFloat(t)}
+function fb(kind,html){const f=$('#fb');f.className='fb '+kind;f.innerHTML=html;setTimeout(()=>f.scrollIntoView({behavior:'smooth',block:'nearest'}),30)}
+function lock(){document.querySelectorAll('#tcard .opt,#ans,#ok,#hint').forEach(e=>e.disabled=true)}
+function answer(right,el){const s=S[Q.i],q=s.q[Q.qi],last=Q.qi===s.q.length-1;Q.tries++;
+ const nx=`<div class="row"><button class="btn" id="nx">${last?'Concluir setor':'Próxima pergunta'}</button></div>`;
+ if(right){const pts=Q.tries===1?20:10;if(Q.tries===1)Q.first++;if(!Q.review){Q.gain+=pts;st.xp+=pts;hud()}sfx.ok();lock();if(el)el.classList.add('right');
+  fb('ok',`<div class="tt">${['Certo!','Acertou!','Isso!','Boa!'][Math.random()*4|0]}${Q.review?'':` +${pts} XP`}</div>${q.t==='mc'?q.exp:`<div class="calc">${q.sol}</div>`}${nx}`)}
+ else{sfx.no();const c=$('#tcard');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');if(el){el.classList.add('wrong');el.disabled=true}
+  if(Q.tries===1){fb('no',`<div class="tt">Ainda não…</div><b>Dica:</b> ${q.dica}<br>Tente de novo, você consegue!`);const i=$('#ans');if(i){i.select();i.focus()}return}
+  lock();if(q.t==='mc')document.querySelectorAll('#tcard .opt').forEach(b=>{if(+b.dataset.k===q.a)b.classList.add('right')});
+  fb('sol',`<div class="tt">Vamos ver a resolução</div>${q.t==='mc'?`A resposta certa é: <b>${q.o[q.a]}</b>.<br>${q.exp}`:`<div class="calc">${q.sol}</div>`}<p style="margin:8px 0 0">Anote no caderno e siga em frente!</p>${nx}`)}
+ const b=$('#nx');if(b)b.onclick=()=>{sfx.click();Q.qi++;Q.tries=0;renderTerm()}}
+function renderEnd(){const s=S[Q.i],n=s.q.length,r=Q.first/n,stars=r>=.9?3:r>=.6?2:1;
+ if(!Q.review){st.stars[Q.i]=stars;st.done[Q.i]=true;Q.fly=true;hud()}else st.stars[Q.i]=Math.max(st.stars[Q.i],stars);
+ $('#tcard').innerHTML=head(s,Q.i)+`<div class="stars">${[1,2,3].map(k=>`<span class="${k>stars?'off':''}">★</span>`).join('')}</div>
+ <p class="big">${Q.review?'Revisão concluída!':'Célula de energia recuperada!'}</p>
+ <p class="center">Acertos de primeira: <b>${Q.first} de ${n}</b>${Q.review?'':` · <b style="color:#ffe14d">+${Q.gain} XP</b>`}</p>
+ <div class="formula" style="--c:${s.css}">${s.formula}<small>Fórmula deste setor. Anote no caderno!</small></div>
+ <div class="row" style="justify-content:center"><button class="btn orange" id="back">${Q.review?'Voltar à estação':'Enviar célula ao Núcleo'}</button>${stars<3?'<button class="btn alt" id="again">Treinar de novo</button>':''}</div>`;
+ sfx.win();$('#back').onclick=closeTerm;const a=$('#again');if(a)a.onclick=()=>{const fly=Q.fly;Q={i:Q.i,qi:0,tries:0,first:0,gain:0,review:true,fly};renderTerm()}}
+
+/* ---------- tela final ---------- */
+function showFinal(){st.ui=true;const tot=st.stars.reduce((a,b)=>a+b,0);
+ $('#fcard').innerHTML=`<p class="logo" style="font-size:clamp(30px,6vw,46px)">MISSÃO CUMPRIDA!</p><p class="sub">Parabéns, ${esc(st.name)}! A Estação Órion-8 está ligada de novo.</p>
+ <div class="grid2"><div class="chip"><b style="--c:#ffe14d;color:#ffe14d">XP total</b><br><span class="h" style="font-size:26px">${st.xp}</span></div><div class="chip"><b style="color:#ffe14d">Estrelas</b><br><span class="h" style="font-size:26px">${tot} / 21</span></div></div>
+ <table><thead><tr><th>Setor</th><th class="r">Estrelas</th></tr></thead><tbody>${S.map((s,i)=>`<tr><td><span style="color:${s.css}">●</span> ${s.nome}</td><td class="r" style="color:#ffe14d">${'★'.repeat(st.stars[i])}<span style="color:#2b3561">${'★'.repeat(3-st.stars[i])}</span></td></tr>`).join('')}</tbody></table>
+ <h3 class="h" style="font-size:16px;margin:18px 0 4px">Antes da prova, confira se você consegue:</h3>
+ <ul class="check"><li>Calcular a resistência equivalente em série e em paralelo</li><li>Usar U = R · i para achar tensão, corrente ou resistência</li><li>Calcular a potência elétrica (P = U · i)</li><li>Calcular a energia em joules (W × s) e em kWh (kW × h)</li><li>Identificar as transformações de energia nos aparelhos</li><li>Escrever os dados, mostrar os cálculos e colocar as unidades</li></ul>
+ <div class="remind"><b class="h" style="color:var(--copper)">Prova de Recuperação de Física: 4 de dezembro</b><br>Capítulo 9 (Eletricidade), páginas 205 a 209. Revise o caderno, o livro e as fichas do Classroom. Plantão de dúvidas com a professora: quartas-feiras, às 14h, na Unidade 3.</div>
+ <p style="font-size:14px;color:var(--soft)">Setores com menos de 3 estrelas podem ser treinados de novo: é só voltar ao terminal.</p>
+ <div class="row"><button class="btn" id="fx">Continuar explorando</button><button class="btn alt" id="fr">Jogar de novo</button></div>`;
+ $('#final').classList.remove('hidden');$('#fx').onclick=()=>{$('#final').classList.add('hidden');st.ui=false};$('#fr').onclick=()=>location.reload()}
+
+/* ---------- laço principal ---------- */
+let last=performance.now(),T=0,lastNear='';
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;const t=T;
+ let ix=0,iz=0;const play=st.started&&!st.ui;
+ if(play){ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyV.x;iz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joyV.y}
+ let l=Math.hypot(ix,iz);if(l>1){ix/=l;iz/=l;l=1}
+ const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),rx=Math.cos(camYaw),rz=-Math.sin(camYaw),mx=fx*iz+rx*ix,mz=fz*iz+rz*ix;
+ const run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joyV.x,joyV.y)>.95,sp=run?12:7.5;
+ pos.x+=mx*sp*dt;pos.z+=mz*sp*dt;
+ if(l>.05){const d0=Math.atan2(mx,mz)-face;face+=Math.atan2(Math.sin(d0),Math.cos(d0))*Math.min(1,dt*12)}
+ if(wantJump&&onGround&&play){vy=10.5;onGround=false;tone(260,.2,'sawtooth',.04)}wantJump=false;
+ vy-=28*dt;pos.y+=vy*dt;if(pos.y<=0){pos.y=0;vy=0;onGround=true}
+ for(const c of colliders){const dx=pos.x-c.x,dz=pos.z-c.z,d=Math.hypot(dx,dz),m=c.r+.7;if(d<m&&d>1e-4){pos.x=c.x+dx/d*m;pos.z=c.z+dz/d*m}}
+ const dr=Math.hypot(pos.x,pos.z);if(dr>53.5){pos.x*=53.5/dr;pos.z*=53.5/dr}
+ R.g.position.copy(pos);R.g.rotation.y=face;
+ walkT+=dt*l*(sp/7.5)*10;const sw=Math.sin(walkT)*.75*Math.min(1,l*1.5);
+ if(onGround){R.legL.rotation.x=sw;R.legR.rotation.x=-sw;R.armL.rotation.x=-sw*.8;R.armR.rotation.x=sw*.8;R.armL.rotation.z=R.armR.rotation.z=0;R.g.position.y+=l<.05?Math.sin(t*3)*.03:Math.abs(Math.sin(walkT))*.08}
+ else{R.legL.rotation.x=.5;R.legR.rotation.x=-.25;R.armL.rotation.x=R.armR.rotation.x=-.5;R.armL.rotation.z=-.4;R.armR.rotation.z=.4}
+ R.flame.visible=!onGround;if(!onGround)R.flame.scale.y=.8+Math.random()*.5;
+ R.head.rotation.y=l<.05?Math.sin(t*.8)*.25:0;R.ant.material.emissiveIntensity=1.5+Math.sin(t*5);
+ /* câmera */
+ if(!st.started){const a=t*.15;camera.position.set(pos.x+Math.sin(a)*8.5,3.6,pos.z+Math.cos(a)*8.5);camera.lookAt(pos.x,2.1,pos.z)}
+ else{const cp=Math.cos(camPitch);tmp.set(pos.x+Math.sin(camYaw)*camDist*cp,Math.max(.8,pos.y+2+camDist*Math.sin(camPitch)),pos.z+Math.cos(camYaw)*camDist*cp);camera.position.lerp(tmp,Math.min(1,dt*8));camera.lookAt(pos.x,pos.y+2.2,pos.z)}
+ /* setores */
+ sectors.forEach((o,i)=>{o.k+=((o.on?1:0)-o.k)*Math.min(1,dt*1.2);o.upd(t,dt,o.k);
+  o.ring.material.emissiveIntensity=.25+o.k*1.3+(o.on?.25*Math.sin(t*3+i):0);o.holo.rotation.x=t*1.5;o.holo.rotation.y=t;o.holoCore.rotation.y=t*2;o.holoCore.position.y=3+Math.sin(t*2+i)*.15;
+  o.cableMat.emissiveIntensity=o.k*1.1;o.pulse.visible=o.k>.5;if(o.pulse.visible){const r=27.5-((t*.45+i*.13)%1)*21;o.pulse.position.set(Math.cos(o.a)*r,.4,Math.sin(o.a)*r)}
+  o.fs.position.y=9.2+Math.sin(t*1.5+i)*.25;o.fs.material.opacity=.6+o.k*.4});
+ /* núcleo */
+ core.k+=(arrived/7-core.k)*Math.min(1,dt*1.2);const s=.08+.92*core.k;coreInner.scale.y=s;coreInner.position.y=1.8+5*s;
+ coreInner.material.emissiveIntensity=.4+core.k*2+(finalT?2:0);orb.material.emissiveIntensity=.5+core.k*2.5+(finalT?3:0);coreLight.intensity=.6+core.k*3+(finalT?3:0);
+ crings.forEach((r,i)=>{r.rotation.x=Math.PI/2+Math.sin(t*.7+i)*.3;r.rotation.z+=dt*(.2+core.k*1.6+(finalT?4:0))*(i%2?1:-1);r.position.y=4+i*3+Math.sin(t*1.2+i)*.3;r.material.emissiveIntensity=.4+core.k*1.6});
+ if(finalT){finalT+=dt;beam.material.opacity=Math.min(.55,finalT*.4)*(1+.15*Math.sin(t*20));
+  for(let i=0;i<NP;i++){pv[i].y-=12*dt;pp[i*3]+=pv[i].x*dt;pp[i*3+1]+=pv[i].y*dt;pp[i*3+2]+=pv[i].z*dt}pgeo.attributes.position.needsUpdate=true;
+  if(finalT>1.6&&finalT<1.7)fireBurst();}
+ /* bits */
+ bits.forEach(b=>{if(b.got)return;b.m.rotation.y+=dt*2;b.m.position.y=1.2+Math.sin(t*2+b.o)*.25;
+  if(Math.hypot(b.m.position.x-pos.x,b.m.position.z-pos.z)<1.5&&pos.y<2.5){b.got=true;b.m.visible=false;st.xp+=5;hud();toast('+5 XP');sfx.bit()}});
+ rocks.forEach(r=>{r.m.rotation.x+=dt*.1;r.m.rotation.y+=dt*.13;r.m.position.y+=Math.sin(t*.5+r.o)*dt*.4});
+ /* células voando */
+ for(let k=flyers.length-1;k>=0;k--){const f=flyers[k];f.f+=dt/1.6;const e=Math.min(1,f.f);f.m.position.lerpVectors(f.from,f.to,e);f.m.position.y+=Math.sin(e*Math.PI)*9;f.m.rotation.y+=dt*6;
+  if(e>=1){scene.remove(f.m);flyers.splice(k,1);f.done()}}
+ /* proximidade e bússola */
+ if(st.started){near=null;sectors.forEach((o,i)=>{if(Math.hypot(pos.x-o.tp.x,pos.z-o.tp.z)<3.8)near={type:'s',i}});
+  if(!near&&arrived===7&&!st.finished&&dr<10)near={type:'core'};
+  const key=near?(near.type+(near.i??'')+st.done[near?.i]):'';if(key!==lastNear||st.ui){lastNear=key;const p=$('#prompt');
+   if(!near||st.ui)p.classList.add('hidden');else{p.classList.remove('hidden');const touch=!$('#touch').classList.contains('hidden');
+    p.innerHTML=near.type==='core'?`<kbd>${touch?'USAR':'E'}</kbd>Ativar o Núcleo de Energia`:`<kbd>${touch?'USAR':'E'}</kbd>${st.done[near.i]?'Revisar':'Acessar'} terminal: ${S[near.i].nome}`}}
+  let tgt=null,tn='';if(!st.finished){if(arrived===7||st.done.every(Boolean)){tgt={x:0,z:0};tn='Núcleo de Energia (centro)'}else{let best=1e9;sectors.forEach((o,i)=>{if(st.done[i])return;const d=Math.hypot(pos.x-o.tp.x,pos.z-o.tp.z);if(d<best){best=d;tgt=o.tp;tn=`${i+1}. ${S[i].nome}`}})}}
+  const cm=$('#compass');if(!tgt)cm.classList.add('hidden');else{cm.classList.remove('hidden');const dx=tgt.x-pos.x,dz=tgt.z-pos.z,rel=Math.atan2(dx,dz)-(camYaw+Math.PI);$('#arrow').style.transform=`rotate(${-rel}rad)`;
+   const txt=`${tn} · ${Math.round(Math.hypot(dx,dz))} m`;if($('#cname').textContent!==txt)$('#cname').textContent=txt}}
+ renderer.render(scene,camera);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+/* ---------- tela inicial ---------- */
+$('#swatches').innerHTML=COLORS.map((c,i)=>`<button style="--s:${c}" data-c="${c}" aria-label="Cor ${i+1}" aria-pressed="${i===0}"></button>`).join('');
+$('#swatches').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#swatches').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');st.color=b.dataset.c;R.body.color.set(st.color)});
+$('#loading').classList.add('hidden');$('#start').classList.remove('hidden');
+$('#pname').onkeydown=e=>{if(e.key==='Enter')$('#bStart').click()};
+$('#bStart').onclick=()=>{try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
+ st.name=($('#pname').value.trim()||'VOLT-8').slice(0,18);st.started=true;$('#start').classList.add('hidden');$('#hud').classList.remove('hidden');
+ if(matchMedia('(pointer:coarse)').matches)$('#touch').classList.remove('hidden');camYaw=0;hud();sfx.win();
+ say(['Ei, {n}! Aqui é o Faísca, o drone ajudante da Estação Órion-8. Que bom que você chegou!',
+  'Uma tempestade solar queimou nossos circuitos e os 7 setores ficaram sem energia.',
+  'Você é o VOLT-8, nosso robô técnico. Cada setor tem um terminal com desafios de Física.',
+  'Leia o Banco de Dados, resolva as perguntas e pegue a Célula de Energia. Ela vai direto para o Núcleo, aqui no meio.',
+  'Siga a seta lá em cima. W A S D para andar, Espaço para pular, E para usar o terminal. Arraste a tela para girar a câmera. E pega os bits dourados, que dão XP!'])};
+}
+(document.fonts&&document.fonts.load?Promise.all([document.fonts.load('64px "Russo One"'),document.fonts.load('700 16px Nunito')]).catch(()=>{}):Promise.resolve()).then(()=>setTimeout(main,30));
+}
+
+</script>
+</body>
+</html>
